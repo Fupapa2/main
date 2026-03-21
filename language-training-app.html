@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>言語化トレーニング</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif; background: #f5f4f0; color: #333; min-height: 100vh; }
+  #root { max-width: 640px; margin: 0 auto; padding: 16px; }
+  .card { background: #fff; border-radius: 12px; padding: 20px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+  .btn { display: inline-block; padding: 12px 24px; border-radius: 8px; border: none; cursor: pointer; font-size: 15px; font-family: inherit; transition: background 0.2s, opacity 0.2s; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary { background: #4a7c6f; color: #fff; width: 100%; }
+  .btn-primary:hover:not(:disabled) { background: #3d6b5e; }
+  .btn-secondary { background: #e8e5df; color: #444; }
+  .btn-secondary:hover:not(:disabled) { background: #d8d4cd; }
+  .btn-danger { background: #c0392b; color: #fff; }
+  .tag { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: bold; }
+  h1 { font-size: 22px; font-weight: bold; }
+  h2 { font-size: 18px; font-weight: bold; }
+  h3 { font-size: 15px; font-weight: bold; }
+  textarea { width: 100%; border: 1.5px solid #ddd; border-radius: 8px; padding: 12px; font-family: inherit; font-size: 15px; resize: vertical; min-height: 200px; }
+  textarea:focus { outline: none; border-color: #4a7c6f; }
+  input[type="text"], input[type="password"] { width: 100%; border: 1.5px solid #ddd; border-radius: 8px; padding: 10px 12px; font-family: inherit; font-size: 15px; }
+  input:focus { outline: none; border-color: #4a7c6f; }
+  .score-bar-bg { background: #eee; border-radius: 4px; height: 8px; }
+  .score-bar { height: 8px; border-radius: 4px; background: #4a7c6f; transition: width 0.8s ease; }
+  .badge { background: #fff3cd; color: #856404; border: 1px solid #ffc107; padding: 8px 14px; border-radius: 8px; font-size: 14px; font-weight: bold; }
+  .nav { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .nav-btn { padding: 8px 16px; border-radius: 20px; border: none; cursor: pointer; font-size: 13px; font-family: inherit; }
+  .nav-btn.active { background: #4a7c6f; color: #fff; }
+  .nav-btn:not(.active) { background: #e8e5df; color: #444; }
+  .timer { font-size: 28px; font-weight: bold; color: #4a7c6f; text-align: center; }
+  .timer.warning { color: #e07b39; }
+  .timer.danger { color: #c0392b; }
+  .divider { border: none; border-top: 1px solid #eee; margin: 16px 0; }
+  .flex { display: flex; align-items: center; }
+  .flex-between { display: flex; align-items: center; justify-content: space-between; }
+  .gap-8 { gap: 8px; }
+  .mb-4 { margin-bottom: 4px; }
+  .mb-8 { margin-bottom: 8px; }
+  .mb-12 { margin-bottom: 12px; }
+  .mb-16 { margin-bottom: 16px; }
+  .mt-8 { margin-top: 8px; }
+  .mt-16 { margin-top: 16px; }
+  .text-sm { font-size: 13px; }
+  .text-xs { font-size: 12px; }
+  .text-muted { color: #888; }
+  .text-center { text-align: center; }
+  .total-score { font-size: 48px; font-weight: bold; color: #4a7c6f; }
+  .category-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .category-card { background: #fff; border-radius: 10px; padding: 14px; cursor: pointer; border: 2px solid transparent; text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,0.08); transition: border-color 0.2s; }
+  .category-card:hover { border-color: #4a7c6f; }
+  .category-icon { font-size: 28px; margin-bottom: 6px; }
+  .loading-overlay { position: fixed; inset: 0; background: rgba(255,255,255,0.8); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; }
+  .spinner { width: 40px; height: 40px; border: 4px solid #eee; border-top-color: #4a7c6f; border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .history-item { border-left: 4px solid #4a7c6f; padding-left: 12px; margin-bottom: 12px; }
+  .review-banner { background: linear-gradient(135deg, #fff3cd, #ffeaa7); border: 1px solid #ffc107; border-radius: 10px; padding: 14px; margin-bottom: 16px; cursor: pointer; }
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: flex; align-items: flex-end; justify-content: center; z-index: 200; }
+  .modal { background: #fff; border-radius: 16px 16px 0 0; padding: 24px; width: 100%; max-width: 640px; max-height: 90vh; overflow-y: auto; }
+  .tabs { display: flex; border-bottom: 2px solid #eee; margin-bottom: 16px; }
+  .tab { padding: 10px 16px; cursor: pointer; font-size: 14px; border-bottom: 2px solid transparent; margin-bottom: -2px; }
+  .tab.active { border-bottom-color: #4a7c6f; color: #4a7c6f; font-weight: bold; }
+  .example-box { background: #f0f7f4; border-left: 4px solid #4a7c6f; padding: 12px; border-radius: 0 8px 8px 0; font-size: 14px; line-height: 1.7; }
+  .improvement-box { background: #fff9f0; border-left: 4px solid #e07b39; padding: 12px; border-radius: 0 8px 8px 0; font-size: 14px; line-height: 1.7; }
+  .good-box { background: #f0f7f0; border-left: 4px solid #27ae60; padding: 12px; border-radius: 0 8px 8px 0; font-size: 14px; line-height: 1.7; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+// ====== DATA ======
+const CATEGORIES = [
+  { id: 'emotion', label: '感情・気持ち', icon: '💭', color: '#e8f4fd', desc: '自分の感情を言葉にする' },
+  { id: 'experience', label: '体験・出来事', icon: '📖', color: '#f0f7f4', desc: '出来事を伝える' },
+  { id: 'concept', label: '概念・アイデア', icon: '💡', color: '#fffbf0', desc: 'アイデアを説明する' },
+  { id: 'opinion', label: '意見・主張', icon: '🗣️', color: '#f9f0ff', desc: '意見を述べる' },
+];
+
+const QUESTIONS = {
+  emotion: [
+    '最近「悔しい」と感じた出来事を思い出し、その感情を具体的に言語化してください。何があって、なぜ悔しかったのかを丁寧に説明してください。',
+    '誰かに「ありがとう」と伝えたかったけれど言えなかった経験はありますか？その時の気持ちをできるだけ詳しく言語化してください。',
+    '「焦り」を感じた最近の体験を、その感情の細かいニュアンスも含めて言語化してください。',
+    '「嬉しかった」ではなく「喜びが溢れ出した」ような瞬間の感情を、五感も交えて表現してください。',
+    'やる気が出ないと感じたとき、心の中で何が起きているのかを内省して言語化してください。',
+  ],
+  experience: [
+    '最近チャレンジした新しいことについて、どんな体験だったかを具体的に伝えてください。どんな感情の変化がありましたか？',
+    '誰かと深い対話をした経験を振り返り、その会話の内容と自分への影響を言語化してください。',
+    '失敗から学んだ体験を、状況・行動・結果・学びの流れで説明してください。',
+    '旅行や外出で印象に残った場面を、その場の空気感や感覚も含めて伝えてください。',
+    '子どもの頃の記憶で鮮明に残っているシーンを、当時の視点で詳しく描写してください。',
+  ],
+  concept: [
+    '「信頼」という概念を、小学生にも伝わるように説明してください。具体例も必ず含めてください。',
+    '「成長」とはどういうことか、自分なりの定義と具体的なイメージで説明してください。',
+    'あなたが考える「良い仕事」の定義を、評価の基準を明確にしながら説明してください。',
+    '「習慣」がなぜ大切なのかを、メカニズムと具体例を交えて説明してください。',
+    '「共感」と「同情」の違いを、例を使いながらわかりやすく説明してください。',
+  ],
+  opinion: [
+    'SNSは人間関係を豊かにするか、それとも損なうかについて、自分の意見を根拠と共に述べてください。',
+    '「失敗は成功のもと」という言葉に対して、あなたはどう思いますか？具体例を交えて論じてください。',
+    '読書とYouTube動画、知識を得るためにどちらが有効だと思いますか？理由も含めて述べてください。',
+    '日本の学校教育で最も重要だと思うことは何ですか？現状の問題点と改善案を述べてください。',
+    'リモートワークと出社、どちらが生産性が高いと思いますか？条件や前提も含めて論じてください。',
+  ],
+};
+
+const SCORING_AXES = [
+  { key: 'concreteness', label: '具体性・わかりやすさ' },
+  { key: 'logic', label: '論理構成' },
+  { key: 'vocabulary', label: '語彙・表現力' },
+  { key: 'empathy', label: '共感度・感情の伝わり方' },
+];
+
+// ====== STORAGE ======
+const storage = {
+  get: (key, def = null) => { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : def; } catch { return def; } },
+  set: (key, val) => { try { localStorage.setItem(key, JSON.stringify(val)); } catch {} },
+};
+
+// ====== TIMER HOOK ======
+function useTimer(initialSeconds, onEnd) {
+  const [seconds, setSeconds] = useState(initialSeconds);
+  const [running, setRunning] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (running) {
+      ref.current = setInterval(() => {
+        setSeconds(s => {
+          if (s <= 1) { clearInterval(ref.current); setRunning(false); if (onEnd) onEnd(); return 0; }
+          return s - 1;
+        });
+      }, 1000);
+    }
+    return () => clearInterval(ref.current);
+  }, [running]);
+
+  const start = () => { setSeconds(initialSeconds); setRunning(true); };
+  const stop = () => { clearInterval(ref.current); setRunning(false); };
+  const reset = () => { stop(); setSeconds(initialSeconds); };
+
+  const fmt = (s) => `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+  return { seconds, running, start, stop, reset, fmt };
+}
+
+// ====== API ======
+async function scoreAnswer(apiKey, question, answer, category) {
+  const systemPrompt = `あなたは言語化トレーニングの採点者です。ユーザーの回答を以下の4軸で採点し、必ずJSON形式のみで返答してください。余分なテキストは一切含めないでください。
+
+採点軸（各25点満点）:
+1. concreteness: 具体性・わかりやすさ
+2. logic: 論理構成
+3. vocabulary: 語彙・表現力
+4. empathy: 共感度・感情の伝わり方
+
+返答形式（JSONのみ）:
+{
+  "concreteness": <0-25の整数>,
+  "logic": <0-25の整数>,
+  "vocabulary": <0-25の整数>,
+  "empathy": <0-25の整数>,
+  "overall": "<総評（2〜3文）>",
+  "good_points": "<良かった点（箇条書き可）>",
+  "improvements": "<改善点（箇条書き可）>",
+  "example": "<模範表現例（同じテーマで書き直した場合の例文、3〜5文）>"
+}`;
+
+  const userMessage = `カテゴリ: ${CATEGORIES.find(c=>c.id===category)?.label}
+課題: ${question}
+回答: ${answer}`;
+
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+      'content-type': 'application/json',
+      'anthropic-dangerous-direct-browser-calls': 'true',
+    },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 1024,
+      system: systemPrompt,
+      messages: [{ role: 'user', content: userMessage }],
+    }),
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message || `APIエラー: ${res.status}`);
+  }
+
+  const data = await res.json();
+  const text = data.content[0].text.trim();
+  const jsonMatch = text.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) throw new Error('JSONの解析に失敗しました');
+  return JSON.parse(jsonMatch[0]);
+}
+
+// ====== COMPONENTS ======
+
+function ScoreBar({ score, max = 25 }) {
+  const pct = Math.round((score / max) * 100);
+  return (
+    <div>
+      <div className="flex-between mb-4">
+        <span className="text-sm">{score}/{max}点</span>
+        <span className="text-sm text-muted">{pct}%</span>
+      </div>
+      <div className="score-bar-bg">
+        <div className="score-bar" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function CategorySelect({ onSelect, reviewCount }) {
+  return (
+    <div>
+      <div className="card mb-16" style={{ background: 'linear-gradient(135deg, #4a7c6f, #3d6b5e)', color: '#fff' }}>
+        <h1 className="mb-4">言語化トレーニング</h1>
+        <p className="text-sm" style={{ opacity: 0.85 }}>言葉にする力を鍛えよう</p>
+      </div>
+
+      {reviewCount > 0 && (
+        <div className="review-banner mb-16" onClick={() => onSelect('review')}>
+          <div className="flex gap-8">
+            <span>🔄</span>
+            <div>
+              <div style={{ fontWeight: 'bold', fontSize: 15 }}>復習課題が {reviewCount} 件あります</div>
+              <div className="text-sm text-muted mt-8">タップして復習する</div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="card mb-16">
+        <h2 className="mb-12">カテゴリを選ぶ</h2>
+        <div className="category-grid">
+          {CATEGORIES.map(cat => (
+            <div key={cat.id} className="category-card" style={{ background: cat.color }} onClick={() => onSelect(cat.id)}>
+              <div className="category-icon">{cat.icon}</div>
+              <div style={{ fontWeight: 'bold', fontSize: 14 }}>{cat.label}</div>
+              <div className="text-xs text-muted mt-8">{cat.desc}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function QuestionScreen({ category, question, onSubmit, onBack }) {
+  const [answer, setAnswer] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+  const { seconds, running, start, fmt } = useTimer(600, () => {});
+  const cat = CATEGORIES.find(c => c.id === category);
+
+  const timerClass = seconds < 60 ? 'timer danger' : seconds < 180 ? 'timer warning' : 'timer';
+
+  const handleSubmit = () => {
+    if (!answer.trim()) return;
+    setSubmitted(true);
+    onSubmit(answer);
+  };
+
+  return (
+    <div>
+      <div className="flex-between mb-16">
+        <button className="btn btn-secondary" onClick={onBack}>← 戻る</button>
+        {cat && (
+          <span className="tag" style={{ background: cat.color, color: '#444' }}>{cat.icon} {cat.label}</span>
+        )}
+      </div>
+
+      <div className="card mb-16">
+        <h2 className="mb-12">課題</h2>
+        <p style={{ fontSize: 16, lineHeight: 1.7 }}>{question}</p>
+      </div>
+
+      <div className="card mb-16">
+        <div className="flex-between mb-8">
+          <span className="text-sm text-muted">目安: 10分</span>
+          <div className="flex gap-8">
+            <span className={timerClass} style={{ fontSize: 20 }}>{fmt(seconds)}</span>
+            {!running
+              ? <button className="btn btn-secondary" style={{ padding: '6px 14px', fontSize: 13 }} onClick={start}>スタート</button>
+              : <button className="btn btn-secondary" style={{ padding: '6px 14px', fontSize: 13 }} onClick={() => {}}>計測中</button>
+            }
+          </div>
+        </div>
+        <textarea
+          value={answer}
+          onChange={e => setAnswer(e.target.value)}
+          placeholder="ここに回答を入力してください…"
+          rows={10}
+        />
+        <div className="flex-between mt-8">
+          <span className="text-xs text-muted">{answer.length}文字</span>
+          <span className="text-xs text-muted">目安: 150〜400文字</span>
+        </div>
+      </div>
+
+      <button
+        className="btn btn-primary"
+        disabled={!answer.trim() || submitted}
+        onClick={handleSubmit}
+      >
+        {submitted ? '採点中…' : '採点する'}
+      </button>
+    </div>
+  );
+}
+
+function ResultScreen({ result, question, answer, category, onHome, onHistory }) {
+  const [tab, setTab] = useState('score');
+  const total = result.concreteness + result.logic + result.vocabulary + result.empathy;
+  const cat = CATEGORIES.find(c => c.id === category);
+
+  const totalColor = total >= 80 ? '#27ae60' : total >= 60 ? '#4a7c6f' : total >= 40 ? '#e07b39' : '#c0392b';
+
+  return (
+    <div>
+      <div className="card mb-16" style={{ textAlign: 'center' }}>
+        <div className="text-muted mb-8 text-sm">総合スコア</div>
+        <div className="total-score" style={{ color: totalColor }}>{total}</div>
+        <div className="text-muted text-sm">/ 100点</div>
+        {cat && <div className="mt-8"><span className="tag" style={{ background: cat.color, color: '#444' }}>{cat.icon} {cat.label}</span></div>}
+      </div>
+
+      <div className="tabs mb-16" style={{ background: '#fff', borderRadius: '8px 8px 0 0', padding: '0 16px' }}>
+        {[['score','スコア'],['detail','詳細'],['answer','回答']].map(([k,v]) => (
+          <div key={k} className={`tab ${tab===k?'active':''}`} onClick={() => setTab(k)}>{v}</div>
+        ))}
+      </div>
+
+      {tab === 'score' && (
+        <div className="card mb-16">
+          {SCORING_AXES.map(axis => (
+            <div key={axis.key} className="mb-16">
+              <div className="flex-between mb-8">
+                <span style={{ fontWeight: 'bold', fontSize: 14 }}>{axis.label}</span>
+                <span style={{ fontWeight: 'bold', color: '#4a7c6f' }}>{result[axis.key]}点</span>
+              </div>
+              <ScoreBar score={result[axis.key]} />
+            </div>
+          ))}
+          <hr className="divider" />
+          <div className="card" style={{ background: '#f0f7f4', boxShadow: 'none', padding: 14 }}>
+            <h3 className="mb-8">総評</h3>
+            <p style={{ fontSize: 14, lineHeight: 1.7 }}>{result.overall}</p>
+          </div>
+        </div>
+      )}
+
+      {tab === 'detail' && (
+        <div>
+          <div className="card mb-12">
+            <h3 className="mb-8">✅ 良かった点</h3>
+            <div className="good-box">{result.good_points}</div>
+          </div>
+          <div className="card mb-12">
+            <h3 className="mb-8">📌 改善点</h3>
+            <div className="improvement-box">{result.improvements}</div>
+          </div>
+          <div className="card mb-12">
+            <h3 className="mb-8">💎 模範表現例</h3>
+            <div className="example-box">{result.example}</div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'answer' && (
+        <div className="card mb-12">
+          <h3 className="mb-8">課題</h3>
+          <p className="text-sm" style={{ lineHeight: 1.7, color: '#555', marginBottom: 16 }}>{question}</p>
+          <h3 className="mb-8">あなたの回答</h3>
+          <p style={{ fontSize: 14, lineHeight: 1.8, whiteSpace: 'pre-wrap' }}>{answer}</p>
+          <div className="text-xs text-muted mt-8">{answer.length}文字</div>
+        </div>
+      )}
+
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button className="btn btn-secondary" style={{ flex: 1 }} onClick={onHistory}>履歴を見る</button>
+        <button className="btn btn-primary" style={{ flex: 1 }} onClick={onHome}>ホームへ</button>
+      </div>
+    </div>
+  );
+}
+
+function HistoryScreen({ onBack }) {
+  const history = storage.get('history', []);
+
+  if (history.length === 0) {
+    return (
+      <div>
+        <div className="flex mb-16">
+          <button className="btn btn-secondary" onClick={onBack}>← 戻る</button>
+        </div>
+        <div className="card text-center">
+          <p className="text-muted">回答履歴がまだありません</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="flex-between mb-16">
+        <button className="btn btn-secondary" onClick={onBack}>← 戻る</button>
+        <h2>回答履歴</h2>
+      </div>
+      {[...history].reverse().map((item, idx) => {
+        const cat = CATEGORIES.find(c => c.id === item.category);
+        const total = item.result ? (item.result.concreteness + item.result.logic + item.result.vocabulary + item.result.empathy) : null;
+        const date = new Date(item.date).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+        return (
+          <div key={idx} className="card mb-12">
+            <div className="flex-between mb-8">
+              <span className="tag" style={{ background: cat?.color || '#eee', color: '#444', fontSize: 11 }}>{cat?.icon} {cat?.label}</span>
+              <span className="text-xs text-muted">{date}</span>
+            </div>
+            <div className="history-item">
+              <p className="text-sm mb-8" style={{ color: '#555' }}>{item.question.slice(0, 60)}…</p>
+              {total !== null && (
+                <div className="flex gap-8">
+                  <span style={{ fontWeight: 'bold', color: '#4a7c6f' }}>{total}点</span>
+                  <span className="text-xs text-muted" style={{ alignSelf: 'center' }}>/ 100点</span>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function SettingsScreen({ onBack }) {
+  const [apiKey, setApiKey] = useState(storage.get('apiKey', ''));
+  const [saved, setSaved] = useState(false);
+  const [show, setShow] = useState(false);
+
+  const save = () => {
+    storage.set('apiKey', apiKey.trim());
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+  };
+
+  const clearHistory = () => {
+    if (confirm('回答履歴をすべて削除しますか？')) {
+      storage.set('history', []);
+      alert('削除しました');
+    }
+  };
+
+  return (
+    <div>
+      <div className="flex-between mb-16">
+        <button className="btn btn-secondary" onClick={onBack}>← 戻る</button>
+        <h2>設定</h2>
+      </div>
+
+      <div className="card mb-16">
+        <h3 className="mb-8">Anthropic APIキー</h3>
+        <p className="text-sm text-muted mb-12">採点にはAnthropicのAPIキーが必要です。APIキーは端末のlocalStorageにのみ保存されます。</p>
+        <div style={{ position: 'relative', marginBottom: 12 }}>
+          <input
+            type={show ? 'text' : 'password'}
+            value={apiKey}
+            onChange={e => setApiKey(e.target.value)}
+            placeholder="sk-ant-..."
+          />
+          <button
+            onClick={() => setShow(!show)}
+            style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#888' }}
+          >
+            {show ? '🙈' : '👁️'}
+          </button>
+        </div>
+        <button className="btn btn-primary" onClick={save}>
+          {saved ? '✅ 保存しました' : '保存する'}
+        </button>
+      </div>
+
+      <div className="card mb-16">
+        <h3 className="mb-8">復習設定</h3>
+        <p className="text-sm text-muted">回答から24時間後に復習課題として表示されます。</p>
+      </div>
+
+      <div className="card">
+        <h3 className="mb-8">データ管理</h3>
+        <button className="btn btn-danger" style={{ width: '100%' }} onClick={clearHistory}>履歴をすべて削除</button>
+      </div>
+    </div>
+  );
+}
+
+// ====== MAIN APP ======
+function App() {
+  const [screen, setScreen] = useState('home'); // home | question | result | history | settings | review
+  const [selectedCategory, setSelectedCategory] = useState(null);
+  const [currentQuestion, setCurrentQuestion] = useState('');
+  const [currentAnswer, setCurrentAnswer] = useState('');
+  const [currentResult, setCurrentResult] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [reviewItem, setReviewItem] = useState(null);
+
+  const getReviewItems = () => {
+    const history = storage.get('history', []);
+    const now = Date.now();
+    const MS_24H = 24 * 60 * 60 * 1000;
+    return history.filter(item => (now - item.date) >= MS_24H && !item.reviewed);
+  };
+
+  const reviewItems = getReviewItems();
+
+  const pickQuestion = (catId) => {
+    const questions = QUESTIONS[catId];
+    const history = storage.get('history', []).filter(h => h.category === catId).map(h => h.question);
+    const unseen = questions.filter(q => !history.includes(q));
+    const pool = unseen.length > 0 ? unseen : questions;
+    return pool[Math.floor(Math.random() * pool.length)];
+  };
+
+  const handleCategorySelect = (catId) => {
+    if (catId === 'review') {
+      if (reviewItems.length === 0) return;
+      const item = reviewItems[Math.floor(Math.random() * reviewItems.length)];
+      setReviewItem(item);
+      setSelectedCategory(item.category);
+      setCurrentQuestion(item.question);
+      setScreen('question');
+      return;
+    }
+    setReviewItem(null);
+    setSelectedCategory(catId);
+    setCurrentQuestion(pickQuestion(catId));
+    setScreen('question');
+  };
+
+  const handleSubmit = async (answer) => {
+    const apiKey = storage.get('apiKey', '');
+    if (!apiKey) {
+      setError('APIキーが設定されていません。設定画面からAPIキーを入力してください。');
+      setScreen('home');
+      return;
+    }
+    setCurrentAnswer(answer);
+    setLoading(true);
+    setError('');
+    try {
+      const result = await scoreAnswer(apiKey, currentQuestion, answer, selectedCategory);
+      setCurrentResult(result);
+
+      // save history
+      const history = storage.get('history', []);
+      const newItem = {
+        id: Date.now(),
+        category: selectedCategory,
+        question: currentQuestion,
+        answer,
+        result,
+        date: Date.now(),
+        reviewed: reviewItem ? true : false,
+      };
+      history.push(newItem);
+      storage.set('history', history);
+
+      // mark review as done
+      if (reviewItem) {
+        const updated = history.map(h => h.id === reviewItem.id ? { ...h, reviewed: true } : h);
+        storage.set('history', updated);
+      }
+
+      setScreen('result');
+    } catch (e) {
+      setError(e.message || '採点中にエラーが発生しました');
+      setScreen('home');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div>
+      {loading && (
+        <div className="loading-overlay">
+          <div className="spinner" />
+          <p style={{ marginTop: 16, color: '#4a7c6f', fontWeight: 'bold' }}>AIが採点中…</p>
+        </div>
+      )}
+
+      {/* NAV */}
+      {screen !== 'question' && (
+        <div className="nav">
+          <button className={`nav-btn ${screen==='home'?'active':''}`} onClick={() => setScreen('home')}>🏠 ホーム</button>
+          <button className={`nav-btn ${screen==='history'?'active':''}`} onClick={() => setScreen('history')}>📋 履歴</button>
+          <button className={`nav-btn ${screen==='settings'?'active':''}`} onClick={() => setScreen('settings')}>⚙️ 設定</button>
+        </div>
+      )}
+
+      {error && (
+        <div className="card mb-16" style={{ background: '#fff5f5', border: '1px solid #fcc' }}>
+          <p style={{ color: '#c0392b', fontSize: 14 }}>⚠️ {error}</p>
+          <button className="btn btn-secondary mt-8" style={{ fontSize: 13 }} onClick={() => setError('')}>閉じる</button>
+        </div>
+      )}
+
+      {screen === 'home' && (
+        <CategorySelect onSelect={handleCategorySelect} reviewCount={reviewItems.length} />
+      )}
+
+      {screen === 'question' && (
+        <QuestionScreen
+          category={selectedCategory}
+          question={currentQuestion}
+          onSubmit={handleSubmit}
+          onBack={() => setScreen('home')}
+        />
+      )}
+
+      {screen === 'result' && currentResult && (
+        <ResultScreen
+          result={currentResult}
+          question={currentQuestion}
+          answer={currentAnswer}
+          category={selectedCategory}
+          onHome={() => setScreen('home')}
+          onHistory={() => setScreen('history')}
+        />
+      )}
+
+      {screen === 'history' && (
+        <HistoryScreen onBack={() => setScreen('home')} />
+      )}
+
+      {screen === 'settings' && (
+        <SettingsScreen onBack={() => setScreen('home')} />
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
